@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHOP ACC V13</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <style>
+        body { background: #f4f4f4; margin: 0; font-family: sans-serif; }
+        .header { background: red; color: #fff; padding: 15px; text-align: center; font-weight: bold; position: sticky; top:0; z-index:10; }
+        .grid { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .card { background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 5px rgba(0,0,0,0.1); text-align: center; }
+        .card img { width: 100%; height: 130px; object-fit: cover; }
+        .card h4 { margin: 10px 5px; font-size: 14px; }
+        .view { display: none; background: #fff; min-height: 100vh; }
+        .view.active { display: block; }
+        .slider { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; background: #000; }
+        .slider img { flex: 0 0 100%; width: 100%; height: 280px; object-fit: contain; scroll-snap-align: start; }
+        .p-15 { padding: 15px; }
+        .btn-mua { background: red; color: #fff; border: none; width: 100%; padding: 15px; border-radius: 8px; font-weight: bold; margin-top: 15px; font-size: 16px; }
+        .back-btn { background: #eee; border: none; padding: 8px 15px; border-radius: 5px; margin: 10px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div id="view-home" class="view active">
+    <div class="header">DANH MỤC SẢN PHẨM</div>
+    <div id="cat-list" class="grid"></div>
+</div>
+
+<div id="view-list" class="view">
+    <div class="header" id="list-header">SẢN PHẨM</div>
+    <button class="back-btn" onclick="showV('view-home')">← QUAY LẠI</button>
+    <div id="prod-list" class="grid"></div>
+</div>
+
+<div id="view-detail" class="view">
+    <div class="header">CHI TIẾT TÀI KHOẢN</div>
+    <button class="back-btn" onclick="showV('view-list')">← QUAY LẠI</button>
+    <div id="detail-content"></div>
+</div>
+
+<script>
+    const config = { apiKey: "AIzaSyBk6R1TDZeAxh37JQLgL_6Wl0v8m8Sg0", databaseURL: "https://shopctv-61f96-default-rtdb.asia-southeast1.firebasedatabase.app/" };
+    firebase.initializeApp(config); const db = firebase.database();
+    let currentCatMode = "modal";
+
+    function showV(id) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        window.scrollTo(0,0);
+    }
+
+    // 1. Load Danh Mục
+    db.ref('categories').on('value', s => {
+        const d = document.getElementById('cat-list'); d.innerHTML = "";
+        s.forEach(c => {
+            const v = c.val();
+            d.innerHTML += `<div class="card" onclick="openCat('${c.key}','${v.name}','${v.mode}')"><img src="${v.img}"><h4>${v.name}</h4></div>`;
+        });
+    });
+
+    // 2. Mở danh sách SP trong mục
+    function openCat(id, name, mode) {
+        currentCatMode = mode;
+        showV('view-list');
+        document.getElementById('list-header').innerText = name;
+        db.ref('products/'+id).on('value', s => {
+            const l = document.getElementById('prod-list'); l.innerHTML = "";
+            s.forEach(a => {
+                const v = a.val();
+                l.innerHTML += `<div class="card" onclick="clickSP('${id}','${a.key}')"><img src="${v.thumb}"><h4>${Number(v.price).toLocaleString()}đ</h4></div>`;
+            });
+        });
+    }
+
+    // 3. Click SP (Thanh toán luôn hoặc sang trang Full ảnh)
+    function clickSP(cid, aid) {
+        if(currentCatMode === 'modal') {
+            if(confirm("Xác nhận thanh toán tài khoản này?")) alert("Thành công! Liên hệ Zalo: 0328033706");
+        } else {
+            // Hiện trang chi tiết
+            showV('view-detail');
+            const cont = document.getElementById('detail-content');
+            cont.innerHTML = "<p style='text-align:center'>Đang tải ảnh...</p>"; // Tránh trang trắng
+
+            db.ref(`products/${cid}/${aid}`).once('value', s => {
+                const v = s.val();
+                if(!v) return;
+                
+                // Gom ảnh bìa + mảng ảnh mô tả
+                let imgHtml = `<img src="${v.thumb}">`;
+                if(v.imgs && Array.isArray(v.imgs)) {
+                    v.imgs.forEach(img => imgHtml += `<img src="${img}">`);
+                }
+
+                cont.innerHTML = `
+                    <div class="slider">${imgHtml}</div>
+                    <div class="p-15">
+                        <p style="color:#888; font-size:12px; text-align:center">Vuốt sang để xem thêm ${v.imgs ? v.imgs.length : 0} ảnh</p>
+                        <h2 style="color:red; margin:10px 0;">${Number(v.price).toLocaleString()}đ</h2>
+                        <div style="background:#f9f9f9; padding:15px; border-radius:8px; border:1px solid #eee; white-space:pre-wrap;">${v.info}</div>
+                        <button class="btn-mua" onclick="alert('Thành công! Zalo: 0328033706')">MUA TÀI KHOẢN</button>
+                    </div>`;
+            });
+        }
+    }
+</script>
+</body>
+</html>
